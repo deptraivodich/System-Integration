@@ -1,0 +1,16 @@
+version: '3.8' 
+services: 
+  # Service 1: Server 
+  my_order_service:     # <-- Đây chính là tên miền (DNS Name) 
+    build: ./server 
+    ports:
+      - "8080:5000"       # Map cổng 5000 của container ra 8080 của máy thật 
+    volumes:
+      - ./data:/app/data #  volume
+  # Service 2: Client 
+  my_client: 
+    build: ./client 
+    depends_on: 
+      - my_order_service  # Client sẽ chờ Server chạy trước 
+    environment: 
+      - API_ENDPOINT=http://my_order_service:5000
