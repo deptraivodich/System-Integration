@@ -1,51 +1,39 @@
 import pika
 import time
 
-# --------------------------------------------------
-# STEP 1: Hàm xử lý message nhận được từ queue
-# --------------------------------------------------
+credentials = pika.PlainCredentials('user', 'password')
+parameters = pika.ConnectionParameters(
+    'my_rabbitmq', 5672, '/', credentials
+)
+
 def callback(ch, method, properties, body):
-    print(f"Received {body.decode()}")
-    time.sleep(2)
-    print("Processed")
+    print(f"[x] Received {body.decode()}")
+
+    time.sleep(2)  # Giả lập xử lý chậm
+
+    print("[x] Order Processed")
+
+    # BÁO ĐÃ XỬ LÝ XONG
     ch.basic_ack(delivery_tag=method.delivery_tag)
 
-# --------------------------------------------------
-# STEP 2: Khai báo thông tin kết nối RabbitMQ
-# --------------------------------------------------
-parameters = pika.ConnectionParameters(
-    host='my_rabbitmq',
-    credentials=pika.PlainCredentials('user', 'password')
-)
+def start_consuming():
+    time.sleep(40)
 
-# --------------------------------------------------
-# STEP 3: Chờ RabbitMQ sẵn sàng
-# --------------------------------------------------
-while True:
-    try:
-        connection = pika.BlockingConnection(parameters)
-        break
-    except pika.exceptions.AMQPConnectionError:
-        print("Consumer: RabbitMQ not ready, retrying...")
-        time.sleep(5)
+    connection = pika.BlockingConnection(parameters)
+    channel = connection.channel()
 
-# --------------------------------------------------
-# STEP 4: Tạo channel và queue
-# --------------------------------------------------
-channel = connection.channel()
-channel.queue_declare(queue='order_queue')
+    channel.queue_declare(queue='order_queue', durable=True)
 
-# --------------------------------------------------
-# STEP 5: Cấu hình consumer
-# --------------------------------------------------
-channel.basic_qos(prefetch_count=1)
-channel.basic_consume(
-    queue='order_queue',
-    on_message_callback=callback
-)
+    # Fair dispatch
+    channel.basic_qos(prefetch_count=1)
 
-# --------------------------------------------------
-# STEP 6: Bắt đầu lắng nghe message
-# --------------------------------------------------
-print("Waiting for messages...")
-channel.start_consuming()
+    channel.basic_consume(
+        queue='order_queue',
+        on_message_callback=callback
+    )
+
+    print("[*] Waiting for orders...")
+    channel.start_consuming()
+
+if __name__ == "__main__":
+    start_consuming()
